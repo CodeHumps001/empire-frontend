@@ -93,12 +93,15 @@ export default function AdminAttendancePage() {
   async function handleExport() {
     setExporting(true);
     try {
-      // Swapped legacy local token string identifier to match our auth pipeline profiles
       const token =
-        localStorage.getItem("token") || localStorage.getItem("presenza_token");
+        localStorage.getItem("dnc_token") ||
+        localStorage.getItem("token") ||
+        localStorage.getItem("presenza_token");
       const q = buildQuery();
       const res = await fetch(`${API_URL}/attendance/export?${q.toString()}`, {
+        method: "GET",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
       });
       if (!res.ok) throw new Error("Export failed");
       const blob = await res.blob();
@@ -111,7 +114,8 @@ export default function AdminAttendancePage() {
       a.remove();
       window.URL.revokeObjectURL(url);
       toast.success("Attendance sheet successfully downloaded");
-    } catch {
+    } catch (error) {
+      console.error(error);
       toast.error("Failed to export attendance metrics");
     } finally {
       setExporting(false);
