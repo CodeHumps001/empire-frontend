@@ -1,14 +1,28 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Download, CalendarCheck, MapPin } from "lucide-react";
+import { Download, CalendarCheck, MapPin, Search } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -29,10 +43,15 @@ export default function AdminAttendancePage() {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
+  // Load team list for select dropdown
   useEffect(() => {
-    api.get<Paginated<User>>("/staff?pageSize=200").then((res) => setStaff(res.items)).catch(() => {});
+    api
+      .get<Paginated<User>>("/staff?pageSize=200")
+      .then((res) => setStaff(res.items))
+      .catch(() => {});
   }, []);
 
+  // Structural memoized URL query search builder
   const buildQuery = useCallback(() => {
     const q = new URLSearchParams();
     q.set("range", range);
@@ -44,16 +63,23 @@ export default function AdminAttendancePage() {
     return q;
   }, [range, from, to, userId]);
 
+  // Main state load protocol
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const q = buildQuery();
       q.set("pageSize", "100");
-      const res = await api.get<Paginated<AttendanceRecord>>(`/attendance?${q.toString()}`);
+      const res = await api.get<Paginated<AttendanceRecord>>(
+        `/attendance?${q.toString()}`,
+      );
       setRecords(res.items);
       setTotal(res.total);
     } catch (err) {
-      toast.error(err instanceof ApiClientError ? err.message : "Failed to load attendance");
+      toast.error(
+        err instanceof ApiClientError
+          ? err.message
+          : "Failed to load attendance",
+      );
     } finally {
       setLoading(false);
     }
@@ -63,10 +89,13 @@ export default function AdminAttendancePage() {
     load();
   }, [load]);
 
+  // Premium secure export extraction protocol
   async function handleExport() {
     setExporting(true);
     try {
-      const token = localStorage.getItem("dnc_token");
+      // Swapped legacy local token string identifier to match our auth pipeline profiles
+      const token =
+        localStorage.getItem("token") || localStorage.getItem("presenza_token");
       const q = buildQuery();
       const res = await fetch(`${API_URL}/attendance/export?${q.toString()}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -81,9 +110,9 @@ export default function AdminAttendancePage() {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-      toast.success("Export downloaded");
+      toast.success("Attendance sheet successfully downloaded");
     } catch {
-      toast.error("Failed to export attendance");
+      toast.error("Failed to export attendance metrics");
     } finally {
       setExporting(false);
     }
@@ -91,54 +120,155 @@ export default function AdminAttendancePage() {
 
   return (
     <div className="space-y-6">
+      {/* Page Layout Header block container */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Attendance</h1>
-          <p className="text-sm text-muted-foreground mt-1">{total} record{total === 1 ? "" : "s"} in this period.</p>
+        <div className="space-y-0.5">
+          <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900">
+            Attendance Log
+          </h1>
+          <p className="text-sm font-semibold text-neutral-400">
+            {total} verified record{total === 1 ? "" : "s"} logged in this
+            interval.
+          </p>
         </div>
-        <Button onClick={handleExport} loading={exporting} variant="outline">
-          <Download className="h-4 w-4" /> Export CSV
-        </Button>
+
+        {/* Animated Export Trigger */}
+        <motion.div
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          className="w-full sm:w-auto"
+        >
+          <Button
+            onClick={handleExport}
+            disabled={exporting}
+            variant="outline"
+            className="w-full sm:w-auto border-neutral-200 text-neutral-700 hover:bg-neutral-50 font-bold rounded-xl flex items-center justify-center gap-2 h-10 shadow-sm transition-all"
+          >
+            {exporting ? (
+              <svg
+                className="animate-spin h-4 w-4 text-neutral-500"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                <circle
+                  className="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                />
+                <path
+                  className="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                />
+              </svg>
+            ) : (
+              <Download className="h-4 w-4 text-neutral-500" />
+            )}
+            <span>Export CSV</span>
+          </Button>
+        </motion.div>
       </div>
 
-      <Card>
-        <CardContent className="p-4 sm:p-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1.5">
-              <Label>Period</Label>
-              <Select value={range} onValueChange={(v) => setRange(v as RangeOption)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="day">Today</SelectItem>
-                  <SelectItem value="week">This week</SelectItem>
-                  <SelectItem value="month">This month</SelectItem>
-                  <SelectItem value="year">This year</SelectItem>
-                  <SelectItem value="custom">Custom range</SelectItem>
+      {/* Grid parameter control decks */}
+      <Card className="rounded-2xl border border-neutral-100 shadow-sm shadow-neutral-100/60 bg-white">
+        <CardContent className="p-5">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 items-end">
+            <div className="space-y-2">
+              <Label className="font-bold text-neutral-700 text-xs">
+                Period Range
+              </Label>
+              <Select
+                value={range}
+                onValueChange={(v) => setRange(v as RangeOption)}
+              >
+                <SelectTrigger className="rounded-xl border-neutral-200 focus:ring-[#FF5A5F]/20 focus:border-[#FF5A5F] bg-white h-10 font-medium">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-neutral-100 shadow-lg">
+                  <SelectItem value="day" className="rounded-lg font-medium">
+                    Today
+                  </SelectItem>
+                  <SelectItem value="week" className="rounded-lg font-medium">
+                    This week
+                  </SelectItem>
+                  <SelectItem value="month" className="rounded-lg font-medium">
+                    This month
+                  </SelectItem>
+                  <SelectItem value="year" className="rounded-lg font-medium">
+                    This year
+                  </SelectItem>
+                  <SelectItem value="custom" className="rounded-lg font-medium">
+                    Custom range
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
-            {range === "custom" && (
-              <>
-                <div className="space-y-1.5">
-                  <Label>From</Label>
-                  <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>To</Label>
-                  <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-                </div>
-              </>
-            )}
+            {/* PART 1 BOUNDARY REACHED: COMPANION RENDER CONTINUES IN PART 2 */}
+            {/* Step 1B: Conditional Custom Date Range Input Fields */}
+            <AnimatePresence mode="popLayout">
+              {range === "custom" && (
+                <>
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    className="space-y-2"
+                  >
+                    <Label className="font-bold text-neutral-700 text-xs">
+                      From
+                    </Label>
+                    <Input
+                      type="date"
+                      value={from}
+                      onChange={(e) => setFrom(e.target.value)}
+                      className="rounded-xl border-neutral-200 focus-visible:ring-[#FF5A5F]/20 focus-visible:border-[#FF5A5F] h-10 font-medium"
+                    />
+                  </motion.div>
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    className="space-y-2"
+                  >
+                    <Label className="font-bold text-neutral-700 text-xs">
+                      To
+                    </Label>
+                    <Input
+                      type="date"
+                      value={to}
+                      onChange={(e) => setTo(e.target.value)}
+                      className="rounded-xl border-neutral-200 focus-visible:ring-[#FF5A5F]/20 focus-visible:border-[#FF5A5F] h-10 font-medium"
+                    />
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
 
-            <div className="space-y-1.5">
-              <Label>Staff member</Label>
+            {/* Step 1C: Staff Filter Selection Dropdown */}
+            <div className="space-y-2">
+              <Label className="font-bold text-neutral-700 text-xs">
+                Staff Filter
+              </Label>
               <Select value={userId} onValueChange={setUserId}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All staff</SelectItem>
+                <SelectTrigger className="rounded-xl border-neutral-200 focus:ring-[#FF5A5F]/20 focus:border-[#FF5A5F] bg-white h-10 font-medium">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl border-neutral-100 shadow-lg">
+                  <SelectItem value="all" className="rounded-lg font-medium">
+                    All active staff
+                  </SelectItem>
                   {staff.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>{s.firstName} {s.lastName}</SelectItem>
+                    <SelectItem
+                      key={s.id}
+                      value={s.id}
+                      className="rounded-lg font-medium"
+                    >
+                      {s.firstName} {s.lastName}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -147,46 +277,125 @@ export default function AdminAttendancePage() {
         </CardContent>
       </Card>
 
-      <Card>
+      {/* Main Attendance Records Display Grid Area */}
+      <Card className="rounded-2xl border border-neutral-100 shadow-sm shadow-neutral-100/60 bg-white overflow-hidden">
         <CardContent className="p-0">
-          {loading ? (
-            <div className="space-y-3 p-6">
-              {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
-            </div>
-          ) : records.length === 0 ? (
-            <div className="p-6">
-              <EmptyState icon={CalendarCheck} title="No attendance records" description="Try a different date range or staff filter." />
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Staff</TableHead>
-                  <TableHead>Clock in</TableHead>
-                  <TableHead>Clock out</TableHead>
-                  <TableHead>Distance</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {records.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell className="font-medium">{formatDate(r.date)}</TableCell>
-                    <TableCell>{r.user?.firstName} {r.user?.lastName}</TableCell>
-                    <TableCell>{formatTime(r.clockIn)}</TableCell>
-                    <TableCell>{formatTime(r.clockOut)}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {r.clockInDistanceM != null ? (
-                        <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" /> {Math.round(r.clockInDistanceM)}m</span>
-                      ) : "—"}
-                    </TableCell>
-                    <TableCell><StatusBadge status={r.status} /></TableCell>
-                  </TableRow>
+          <AnimatePresence mode="wait">
+            {loading ? (
+              /* A: Premium Skeleton Pulse States Container */
+              <motion.div
+                key="loading-skeleton"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="space-y-4 p-6"
+              >
+                <div className="flex justify-between items-center pb-2 border-b border-neutral-50">
+                  {Array.from({ length: 5 }).map((_, idx) => (
+                    <Skeleton
+                      key={idx}
+                      className="h-4 w-20 rounded-md bg-neutral-100"
+                    />
+                  ))}
+                </div>
+                {Array.from({ length: 5 }).map((_, idx) => (
+                  <Skeleton
+                    key={idx}
+                    className="h-11 w-full rounded-xl bg-neutral-50/60"
+                  />
                 ))}
-              </TableBody>
-            </Table>
-          )}
+              </motion.div>
+            ) : records.length === 0 ? (
+              /* B: Centered Dashboard Empty State Layout */
+              <motion.div
+                key="empty-dashboard"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                className="p-12 text-center"
+              >
+                <EmptyState
+                  icon={CalendarCheck}
+                  title="No shifts recorded"
+                  description="Try modifying your active filter selection or choose an expanded custom date window."
+                />
+              </motion.div>
+            ) : (
+              /* C: High-Utility Interactive Layout Table Viewport */
+              <motion.div
+                key="attendance-table"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="overflow-x-auto"
+              >
+                <Table>
+                  <TableHeader className="bg-neutral-50/70 border-b border-neutral-100">
+                    <TableRow className="hover:bg-transparent border-none">
+                      <TableHead className="font-bold text-neutral-600 text-xs px-6 h-11">
+                        Date
+                      </TableHead>
+                      <TableHead className="font-bold text-neutral-600 text-xs px-6 h-11">
+                        Staff Member
+                      </TableHead>
+                      <TableHead className="font-bold text-neutral-600 text-xs px-6 h-11">
+                        Clock In
+                      </TableHead>
+                      <TableHead className="font-bold text-neutral-600 text-xs px-6 h-11">
+                        Clock Out
+                      </TableHead>
+                      <TableHead className="font-bold text-neutral-600 text-xs px-6 h-11">
+                        Geofence Distance
+                      </TableHead>
+                      <TableHead className="font-bold text-neutral-600 text-xs px-6 h-11">
+                        Shift Status
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+
+                  <TableBody>
+                    {records.map((r, i) => (
+                      <motion.tr
+                        key={r.id}
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: Math.min(i * 0.03, 0.3) }}
+                        className="border-b border-neutral-50 last:border-none hover:bg-neutral-50/40 transition-colors"
+                      >
+                        <TableCell className="font-bold text-neutral-800 text-sm px-6 py-4.5">
+                          {formatDate(r.date)}
+                        </TableCell>
+                        <TableCell className="font-semibold text-neutral-700 text-sm px-6 py-4.5">
+                          {r.user?.firstName} {r.user?.lastName}
+                        </TableCell>
+                        <TableCell className="font-medium text-neutral-600 text-sm px-6 py-4.5">
+                          {formatTime(r.clockIn)}
+                        </TableCell>
+                        <TableCell className="font-medium text-neutral-600 text-sm px-6 py-4.5">
+                          {formatTime(r.clockOut) || "—"}
+                        </TableCell>
+                        <TableCell className="text-neutral-500 font-medium text-sm px-6 py-4.5">
+                          {r.clockInDistanceM != null ? (
+                            <span className="inline-flex items-center gap-1.5 px-2 py-1 bg-neutral-50 border border-neutral-100 rounded-lg text-xs font-bold text-neutral-600">
+                              <MapPin className="h-3 w-3 text-[#FF5A5F]" />
+                              {Math.round(r.clockInDistanceM)}m away
+                            </span>
+                          ) : (
+                            <span className="text-neutral-300 font-bold">
+                              —
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="px-6 py-4.5">
+                          <StatusBadge status={r.status} />
+                        </TableCell>
+                      </motion.tr>
+                    ))}
+                  </TableBody>
+                </Table>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </CardContent>
       </Card>
     </div>

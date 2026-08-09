@@ -1,31 +1,97 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { Toaster } from "@/components/ui/sonner";
 
-// Note: intentionally NOT using next/font/google here. That helper fetches font
-// files from fonts.googleapis.com at build time, and if that request fails
-// (corporate proxy, firewall, offline CI, restricted host) the whole build
-// fails and every route 404s. We use a plain system-first font stack instead
-// (see --font-sans in globals.css) - zero network dependency, still looks
-// clean everywhere. If you want actual Inter and know your build has internet
-// access, you can reintroduce next/font/google yourself.
-
+// 1. Enterprise OpenGraph, Metadata, and Favicon SEO Schema Config
 export const metadata: Metadata = {
-  title: "Divine Netcare | Staff Attendance & Management",
-  description: "Location-verified staff clock-in, attendance tracking, and workforce management built for hospitals.",
+  title: "Presenza | Location-Verified Staff Attendance & Management",
+  description:
+    "Accurate, geofenced staff clock-in, real-time roster tracking, and automated payroll reporting built for modern healthcare facilities.",
+  keywords: [
+    "staff tracking",
+    "geofenced clock in",
+    "hospital attendance",
+    "workforce management",
+    "Presenza",
+  ],
+  authors: [{ name: "Presenza Development Team" }],
+
+  // OpenGraph standard visual protocol configurations
+  openGraph: {
+    title: "Presenza | Location-Verified Staff Attendance",
+    description:
+      "Accurate, geofenced staff clock-in, real-time roster tracking, and automated payroll reporting built for modern healthcare facilities.",
+    url: "https://presenza.com",
+    siteName: "Presenza Workspace Engine",
+    images: [
+      {
+        url: "/logo.png", // Direct path to your logo for rich text link previews
+        width: 1200,
+        height: 630,
+        alt: "Presenza Smart Geofenced Workspace Interface Preview",
+      },
+    ],
+    locale: "en_US",
+    type: "website",
+  },
+
+  // Twitter dynamic analytics preview card hooks
+  twitter: {
+    card: "summary_large_image",
+    title: "Presenza | Location-Verified Staff Attendance",
+    description:
+      "Accurate, geofenced staff clock-in and attendance logging for healthcare branches.",
+    images: ["/logo.png"],
+  },
+
+  // Icon array schema binding your logo asset across all device sizes
+  icons: {
+    icon: [
+      { url: "/logo.png", sizes: "32x32", type: "image/png" },
+      { url: "/logo.png", sizes: "16x16", type: "image/png" },
+      { url: "/logo.png", sizes: "192x192", type: "image/png" },
+      { url: "/logo.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: ["/logo.png"],
+    apple: [{ url: "/logo.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+// 2. Performance view ports configuration
+export const viewport: Viewport = {
+  themeColor: "#FF5A5F", // Sets the native phone browser status bar to Presenza Coral
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1, // Fixes sudden mobile viewport zoom bugs during user type actions
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
-    <html lang="en">
-      <body className="font-sans antialiased">
+    <html lang="en" className="scroll-smooth">
+      <body className="font-sans antialiased text-neutral-800 bg-neutral-50/30 selection:bg-[#FF5A5F]/20 selection:text-[#FF5A5F]">
         <AuthProvider>
           {children}
-          <Toaster position="top-right" richColors />
+
+          {/* Polished Toaster position and theme alignment */}
+          <Toaster
+            position="top-right"
+            richColors
+            closeButton
+            toastOptions={{
+              style: {
+                borderRadius: "12px",
+                border: "1px solid #f0f0f0",
+                boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.05)",
+              },
+            }}
+          />
         </AuthProvider>
       </body>
     </html>
   );
 }
-
